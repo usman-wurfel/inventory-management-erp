@@ -42,7 +42,7 @@ class InstallController extends Controller
 
         $action_url = action([\Modules\Essentials\Http\Controllers\InstallController::class, 'install']);
 
-        $intruction_type = 'cc';
+        $intruction_type = 'local';
         $action_type = 'install';
         $module_display_name = $this->module_display_name;
 
@@ -58,25 +58,6 @@ class InstallController extends Controller
     {
         try {
             DB::beginTransaction();
-
-            request()->validate(
-                ['license_code' => 'required',
-                    'login_username' => 'required', ],
-                ['license_code.required' => 'License code is required',
-                    'login_username.required' => 'Username is required', ]
-            );
-
-            $license_code = request()->license_code;
-            $email = request()->email;
-            $login_username = request()->login_username;
-            $pid = config('essentials.pid');
-
-            //Validate
-            $response = pos_boot(url('/'), __DIR__, $license_code, $email, $login_username, $type = 1, $pid);
-
-            if (! empty($response)) {
-                return $response;
-            }
 
             $is_installed = System::getProperty($this->module_name.'_version');
             if (! empty($is_installed)) {

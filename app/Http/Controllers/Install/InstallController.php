@@ -22,8 +22,6 @@ class InstallController extends Controller
 
     protected $appVersion;
 
-    protected $macActivationKeyChecker;
-
     /**
      * Constructor
      *
@@ -33,13 +31,6 @@ class InstallController extends Controller
     {
         $this->appVersion = config('author.app_version');
         $this->env = config('app.env');
-
-        //Check if mac based activation key is required or not.
-        $this->macActivationKeyChecker = false;
-        if (file_exists(__DIR__.'/MacActivationKeyChecker.php')) {
-            include_once __DIR__.'/MacActivationKeyChecker.php';
-            $this->macActivationKeyChecker = $mac_is_enabled;
-        }
 
         $this->installSettings();
     }
@@ -136,8 +127,7 @@ class InstallController extends Controller
             exit("<b>.env.example file not found in <code>$env_example</code></b> <br/><br/> - In the downloaded codebase you will find .env.example file, please upload it and refresh this page.");
         }
 
-        return view('install.details')
-            ->with('activation_key', $this->macActivationKeyChecker);
+        return view('install.details');
     }
 
     public function postDetails(Request $request)
@@ -153,7 +143,6 @@ class InstallController extends Controller
             $validatedData = $request->validate(
                 [
                     'APP_NAME' => 'required',
-                    'ENVATO_PURCHASE_CODE' => 'required',
                     'DB_DATABASE' => 'required',
                     'DB_USERNAME' => 'required',
                     'DB_PASSWORD' => 'required',
@@ -162,7 +151,6 @@ class InstallController extends Controller
                 ],
                 [
                     'APP_NAME.required' => 'App Name is required',
-                    'ENVATO_PURCHASE_CODE.required' => 'Envaot Purchase code is required',
                     'DB_DATABASE.required' => 'Database Name is required',
                     'DB_USERNAME.required' => 'Database Username is required',
                     'DB_PASSWORD.required' => 'Database Password is required',
@@ -173,8 +161,7 @@ class InstallController extends Controller
 
             $this->outputLog = new BufferedOutput;
 
-            $input = $request->only(['APP_NAME', 'APP_TITLE', 'DB_HOST', 'DB_PORT', 'DB_DATABASE', 'DB_USERNAME', 'DB_PASSWORD', 'ENVATO_PURCHASE_CODE',
-                'ENVATO_EMAIL', 'ENVATO_USERNAME', 'MAIL_MAILER',
+            $input = $request->only(['APP_NAME', 'APP_TITLE', 'DB_HOST', 'DB_PORT', 'DB_DATABASE', 'DB_USERNAME', 'DB_PASSWORD', 'MAIL_MAILER',
                 'MAIL_FROM_ADDRESS', 'MAIL_FROM_NAME', 'MAIL_HOST', 'MAIL_PORT', 'MAIL_ENCRYPTION',
                 'MAIL_USERNAME', 'MAIL_PASSWORD', ]);
 
@@ -191,26 +178,6 @@ class InstallController extends Controller
                 return redirect()
                     ->back()
                     ->with('error', $msg);
-            }
-
-            //pos boot
-            $return = pos_boot($input['APP_URL'], __DIR__, $input['ENVATO_PURCHASE_CODE'], $input['ENVATO_EMAIL'], $input['ENVATO_USERNAME']);
-            if (! empty($return)) {
-                return $return;
-            }
-
-            //Check for activation key
-            if ($this->macActivationKeyChecker) {
-                $licence_code = $request->get('MAC_LICENCE_CODE');
-                $licence_valid = mac_verify_licence_code($licence_code);
-                if (! $licence_valid) {
-                    return redirect()->back()
-                        ->with('error', 'Invalid Activation Licence Code!!')
-                        ->withInput();
-                    exit('Invalid Purchase Code');
-                }
-
-                $input['MAC_LICENCE_CODE'] = $licence_code;
             }
 
             //Get .env file details and write the contents in it.
@@ -323,12 +290,6 @@ class InstallController extends Controller
 
             ini_set('max_execution_time', 0);
             ini_set('memory_limit', '512M');
-
-            $input = $request->only(['ENVATO_PURCHASE_CODE', 'ENVATO_USERNAME', 'ENVATO_EMAIL']);
-            $return = pos_boot(config('app.url'), __DIR__, $input['ENVATO_PURCHASE_CODE'], $input['ENVATO_EMAIL'], $input['ENVATO_USERNAME'], 1);
-            if (! empty($return)) {
-                return $return;
-            }
 
             //Static version value is passed for 1.2 version.
             if ($version == 1.2) {
